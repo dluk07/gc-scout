@@ -24,9 +24,9 @@ names as graph nodes — which naturally captures **common opponents** between t
 analysis:
 
 1. **Collect** (`crawl.py`) — fetch each seed team's profile + games, dedup, normalize.
-2. **Rate** (`analyze.py`) — Massey least-squares on game margins (home-field + ridge), a
+2. **Rate** (`analyze.py`) — Massey least-squares on game margins (ridge, no home-field term), a
    chronological Elo cross-check, and an **opponent-adjusted offense/defense split** (a
-   two-way least-squares model: `runs = mean + OFF[scorer] − DEF[defender] + home`, so
+   two-way least-squares model: `runs = mean + OFF[scorer] − DEF[defender]`, so
    beating weak teams inflates raw runs but not the adjusted ratings).
 3. **Project** — blend the rating gap with **common-opponent** and **head-to-head**
    margins (the common-opponent signal controls for schedule strength), → expected run

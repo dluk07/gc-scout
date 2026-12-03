@@ -88,7 +88,7 @@ def render_markdown(data, result, me_name, opp_names, title="GameChanger Scoutin
     lines.append(f"# {title}")
     lines.append(f"_Generated {datetime.datetime.now():%Y-%m-%d %H:%M} · "
                  f"{len(data['games'])} games across {len(data['teams'])} teams · "
-                 f"home-field ≈ {_fmt_margin(result['home_adv'])} runs_\n")
+                 f"all games treated as neutral-site_\n")
 
     # Your team stats — top of page
     lines.append("## Your team\n")
@@ -129,8 +129,8 @@ def render_markdown(data, result, me_name, opp_names, title="GameChanger Scoutin
     # Caveats
     lines.append("\n## Notes & caveats\n")
     lines.append(
-        "- Ratings come from a Massey least-squares model on game margins (home-field + "
-        "ridge regularization); Elo is a chronological cross-check.\n"
+        "- Ratings come from a Massey least-squares model on game margins (ridge "
+        "regularization, no home-field adjustment); Elo is a chronological cross-check.\n"
         "- Offense/Defense ratings are a separate opponent-adjusted least-squares split, so "
         "facing weak teams inflates raw runs but not the adjusted numbers.\n"
         "- Only **seed teams** (ids you passed) have full schedules; other teams appear "
@@ -166,7 +166,6 @@ def _glossary():
         "theirs controls for schedule. |\n"
         "| **Head-to-head (h2h)** | Games you've played against that opponent directly. |\n"
         "| **Confidence** | How much data backs the projection (common-opponent count + h2h + games played). |\n"
-        "| **Home-field** | Estimated run value of playing at home, from the model. |\n"
     )
 
 

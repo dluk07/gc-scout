@@ -3,7 +3,8 @@ analyze.py — turn the collected results graph into records, ratings, strength 
 schedule, and head-to-head projections.
 
 Models:
-  * Massey ratings: least-squares on game margins with a home-field term and ridge
+  * Massey ratings: least-squares on game margins (no home-field term; all games
+    treated as neutral-site) with ridge
     regularization (stabilizes thinly-connected teams). Ratings are on a runs scale,
     centered at 0 — a rating of +3 means "~3 runs better than an average team here".
   * Elo: chronological, margin-aware, as an independent cross-check + win prob.
@@ -42,25 +43,21 @@ def massey(data):
     idx = {t: i for i, t in enumerate(teams)}
     n = len(teams)
     rows, rhs = [], []
-    for g in games:
-        row = [0.0] * (n + 1)          # last col = home-field advantage
+    for g in games:                    # no home-field term: every game treated as neutral
+        row = [0.0] * n
         row[idx[g["a"]]] += 1.0
         row[idx[g["b"]]] -= 1.0
-        row[n] += 1.0 if g["home"] else -1.0
         rows.append(row)
         rhs.append(g["a_score"] - g["b_score"])
     # constraint: sum of team ratings = 0
-    c = [1.0] * n + [0.0]
-    rows.append(c); rhs.append(0.0)
+    rows.append([1.0] * n); rhs.append(0.0)
     # ridge: each team rating pulled toward 0
     for i in range(n):
-        r = [0.0] * (n + 1); r[i] = RIDGE
+        r = [0.0] * n; r[i] = RIDGE
         rows.append(r); rhs.append(0.0)
     A = np.array(rows); b = np.array(rhs)
     sol, *_ = np.linalg.lstsq(A, b, rcond=None)
-    ratings = {t: float(sol[idx[t]]) for t in teams}
-    home_adv = float(sol[n])
-    return ratings, home_adv
+    return {t: float(sol[idx[t]]) for t in teams}
 
 
 # ---------------------------------------------------------------- offense / defense
@@ -68,8 +65,8 @@ def off_def(data):
     """Opponent-adjusted offensive and defensive ratings on a runs scale.
 
     Two observations per game (each team's runs scored):
-        runs = mu + OFF[scorer] - DEF[defender] + h*(scorer is home)
-    Least-squares for OFF/DEF per team, a league mean `mu`, and a home boost `h`,
+        runs = mu + OFF[scorer] - DEF[defender]
+    Least-squares for OFF/DEF per team and a league mean `mu` (no home-field term),
     with each OFF/DEF centered at 0 (sum=0) and ridge-shrunk toward average.
 
     Interpretation (both in runs, vs an average team here):
@@ -83,24 +80,21 @@ def off_def(data):
     n = len(teams)
     O = lambda t: idx[t]            # OFF block:  [0 .. n-1]
     D = lambda t: n + idx[t]        # DEF block:  [n .. 2n-1]
-    MU, H = 2 * n, 2 * n + 1        # mean, home boost
-    width = 2 * n + 2
+    MU = 2 * n                      # league mean (no home-field term)
+    width = 2 * n + 1
 
     rows, rhs = [], []
 
-    def obs(scorer, defender, runs, scorer_home):
+    def obs(scorer, defender, runs):
         row = [0.0] * width
         row[O(scorer)] += 1.0
         row[D(defender)] -= 1.0
         row[MU] += 1.0
-        if scorer_home:
-            row[H] += 1.0
         rows.append(row); rhs.append(float(runs))
 
     for g in games:
-        a_home = bool(g["home"])
-        obs(g["a"], g["b"], g["a_score"], a_home)        # team a's runs
-        obs(g["b"], g["a"], g["b_score"], not a_home)    # team b's runs
+        obs(g["a"], g["b"], g["a_score"])        # team a's runs
+        obs(g["b"], g["a"], g["b_score"])        # team b's runs
 
     # center each block so OFF and DEF are read against the league average
     for block in (range(0, n), range(n, 2 * n)):
@@ -108,7 +102,7 @@ def off_def(data):
         for j in block:
             c[j] = 1.0
         rows.append(c); rhs.append(0.0)
-    # ridge: shrink each OFF/DEF toward 0 (mu and h left free)
+    # ridge: shrink each OFF/DEF toward 0 (mu left free)
     for j in range(2 * n):
         r = [0.0] * width; r[j] = RIDGE_OD
         rows.append(r); rhs.append(0.0)
@@ -116,7 +110,7 @@ def off_def(data):
     sol, *_ = np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)
     off = {t: float(sol[O(t)]) for t in teams}
     deff = {t: float(sol[D(t)]) for t in teams}
-    return {"off": off, "def": deff, "mu": float(sol[MU]), "home": float(sol[H])}
+    return {"off": off, "def": deff, "mu": float(sol[MU])}
 
 
 # ---------------------------------------------------------------- Elo ratings
@@ -278,10 +272,10 @@ def strength_label(rating):
 
 
 def analyze(data, my_id_name, opponent_names):
-    ratings, home_adv = massey(data)
+    ratings = massey(data)
     elo_r = elo(data)
     od = off_def(data)
     summ = team_summary(data, ratings, elo_r, od)
     projections = [project(data, my_id_name, opp, ratings, summ, od) for opp in opponent_names]
-    return {"summary": summ, "home_adv": home_adv, "off_def": od,
+    return {"summary": summ, "off_def": od,
             "projections": projections, "ratings": ratings}
