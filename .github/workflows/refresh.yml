@@ -37,6 +37,9 @@ jobs:
           python main.py --teams schedule/10b.txt \
             --name "10B Scouting Report for NorCal Tournament" \
             --refresh --publish --no-open
+          python main.py --teams schedule/t4t-8c.txt \
+            --name "8C Scouting Report for Tournament for Tots" \
+            --refresh --publish --no-open
 
       - name: Commit and push if scores changed
         run: |
