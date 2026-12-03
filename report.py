@@ -131,6 +131,8 @@ def render_markdown(data, result, me_name, opp_names, title="GameChanger Scoutin
     lines.append(
         "- Ratings come from a Massey least-squares model on game margins (ridge "
         "regularization, no home-field adjustment); Elo is a chronological cross-check.\n"
+        "- Games GameChanger marks as **scrimmages** are excluded (if either team flagged "
+        "it), so records match each team's official GameChanger record.\n"
         "- Offense/Defense ratings are a separate opponent-adjusted least-squares split, so "
         "facing weak teams inflates raw runs but not the adjusted numbers.\n"
         "- Only **seed teams** (ids you passed) have full schedules; other teams appear "

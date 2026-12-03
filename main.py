@@ -90,14 +90,22 @@ def parse_teams_file(path):
         ...
 
     A line with a team id (URL or bare 12-char id) is a team in the current section;
-    any other line is a header that switches the section. Returns
-    (me_id, [opp_ids], [extra_ids]) with me/opps removed from extras."""
-    me, opps, extra = None, [], []
+    any other line is a header that switches the section. A line of the form
+    `Other Name = <url or id>` is an alias: that opponent name (as it appears in other
+    teams' feeds) is the same team as the id. Returns
+    (me_id, [opp_ids], [extra_ids], {alias_name: id}) with me/opps removed from extras."""
+    me, opps, extra, aliases = None, [], [], {}
     role = None
     for n, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
+        if "=" in line:
+            alias_name, _, target = line.partition("=")
+            tid = extract_id(target)
+            if tid and alias_name.strip():
+                aliases[alias_name.strip()] = tid
+                continue
         tid = extract_id(line)
         if tid is None:                      # header line → switch section
             role = _section_role(line)
@@ -119,7 +127,7 @@ def parse_teams_file(path):
             extra.append(tid)
     opps = list(dict.fromkeys(opps))
     extra = [e for e in dict.fromkeys(extra) if e != me and e not in opps]
-    return me, opps, extra
+    return me, opps, extra, aliases
 
 
 def slugify(name):
@@ -212,8 +220,9 @@ def main():
         return
 
     # --- resolve teams from a file or inline flags ---
+    aliases = {}
     if args.teams:
-        me, opps, extra = parse_teams_file(args.teams)
+        me, opps, extra, aliases = parse_teams_file(args.teams)
     else:
         me = extract_id(args.me) if args.me else None
         opps = [extract_id(x) for x in args.opponents.split(",") if x.strip()]
@@ -231,7 +240,7 @@ def main():
 
     seeds = [me] + opps + extra
     print(f"[gc-scout] \"{name}\"  ->  collecting {len(set(seeds))} teams...")
-    data = crawl.collect(seeds, refresh=args.refresh)
+    data = crawl.collect(seeds, refresh=args.refresh, aliases=aliases)
 
     me_name = _canon_for(data, me)
     opp_names = [_canon_for(data, o) for o in opps]

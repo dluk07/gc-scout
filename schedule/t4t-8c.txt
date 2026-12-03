@@ -25,3 +25,6 @@ https://web.gc.com/teams/Q8NqhnmqBjdC
 # Mountain Dream
 https://web.gc.com/teams/s7xL58O6xKwM
 # Redhawks 8U-Red: no GameChanger URL yet (rated only from games vs the teams above)
+
+# aliases: names other teams' scorers used for one of the teams above
+8U Burlingame Fireballs = https://web.gc.com/teams/BZik9vI04PkJ

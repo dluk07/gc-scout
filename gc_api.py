@@ -114,6 +114,54 @@ def get_games(short_id, refresh=False):
     return _get(f"/public/teams/{short_id}/games", f"games_{short_id}", refresh)
 
 
+# ---------------------------------------------------------------- scrimmage flags
+# The public feeds don't say whether a game was a scrimmage; only the signed-in
+# GET /events/{gameId} does (event.sub_type == ["scrimmages"]). A game's type doesn't
+# change, so answers are kept forever in game_types.json (committed to the repo) —
+# that lets token-less runs (e.g. the GitHub Action) still exclude known scrimmages.
+GAME_TYPES = Path(__file__).parent / "game_types.json"
+
+
+def load_game_types():
+    try:
+        return json.loads(GAME_TYPES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def scrimmage_flags(game_ids):
+    """Return ({game_id: True/False}, n_unknown). Looks up ids not already in
+    game_types.json via the signed-in events API (needs a valid GC_TOKEN); ids that
+    can't be checked are left out of the result (treated as real games)."""
+    known = load_game_types()
+    todo = [g for g in dict.fromkeys(game_ids) if g and g not in known]
+    if todo and not _TOKEN:
+        return known, len(todo)
+    unknown = 0
+    for i, gid in enumerate(todo):
+        wait = _MIN_INTERVAL - (time.time() - _LAST_CALL[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            r = requests.get(f"{BASE}/events/{gid}", headers=_HEADERS, timeout=30)
+            _LAST_CALL[0] = time.time()
+        except requests.RequestException:
+            unknown += 1
+            continue
+        if r.status_code in (401, 403):
+            _log(f"  ! GC_TOKEN expired/invalid — can't check {len(todo) - i} game(s) "
+                 "for scrimmages (refresh the token in .env)")
+            unknown += len(todo) - i
+            break
+        if r.status_code != 200:
+            unknown += 1
+            continue
+        sub = (r.json().get("event") or {}).get("sub_type") or []
+        known[gid] = "scrimmages" in sub
+    GAME_TYPES.write_text(json.dumps(dict(sorted(known.items())), indent=1), encoding="utf-8")
+    return known, unknown
+
+
 if __name__ == "__main__":  # quick smoke test
     import sys
     tid = sys.argv[1] if len(sys.argv) > 1 else "9rpA1Riw3pSY"
