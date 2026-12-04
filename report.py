@@ -749,7 +749,7 @@ def render_html(md_text, result, me_name, opp_names, data=None, title="GC Scouti
             f"<body>{body}{script}{explorer_script}{_SORT_SCRIPT}</body></html>")
 
 
-def render_index(entries, heading="8U Scouting Reports"):
+def render_index(entries, heading="Scouting Reports"):
     """Landing page for GitHub Pages listing every published report (newest first).
     entries: list of {slug, title, generated}."""
     items = []
