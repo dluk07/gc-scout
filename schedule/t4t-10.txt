@@ -1,0 +1,46 @@
+# Tournament for Tots 2026 (Dec 4-6, Belmont) - 10B/10C division
+# https://norcal.registerplay.com/pages/event/7022798372
+# Bracket name (head coach) = GameChanger page name
+
+my team:
+# Mischief 10C (Stefanie Norris) = Mischief 10U Chau
+https://web.gc.com/teams/hgIk3dRrdgc8
+
+opponents:
+# Redwood City 10U Select - Cho (Michael Cho)
+https://web.gc.com/teams/k05w4xJnDaB9
+# Jingle Jets (Jonathan Gonzalez) = Foster City Venom 10U Rec
+https://web.gc.com/teams/pVVYyXD8MbCN
+# Wicked Elite - Agar (Lauren Hancock) = Redwood City Wicked Elite 10U
+https://web.gc.com/teams/SYwxMH2wDfNR
+# Burlingame 10U Red (Scott Fleming) = Burlingame 10B Red 10U
+https://web.gc.com/teams/MD0Cua2wftvp
+# San Bruno Storm 10U - Bianucci (Ronald Bianucci) = San Bruno Storm 10T - Bianucci
+https://web.gc.com/teams/VUK35Ej74B1O
+# SC 10U Sullivan (Kara Sullivan) = Oaks Sullivan 10u
+https://web.gc.com/teams/jElN9xqpEhR1
+# FC 10U Van (Chris Van) = Sleigh Queens 10U
+https://web.gc.com/teams/9TwYJNUyagSQ
+# Burlingame 10U Black (Sal Svedise) = Burlingame Black 10C - Sal 10U
+https://web.gc.com/teams/3VNvTBaWDYhD
+# Mischief 10B (Stefanie Norris) = Mischief 10U Diego
+https://web.gc.com/teams/LLcM6goMbfQM
+# Pacifica Sirens 10U Select (Joe Kell) = Select Sirens 10U
+https://web.gc.com/teams/VrzHyRh67PGq
+# SM 10U Andres (Andres Mendivil) = San Mateo Valkyries 10U - Mendivil
+https://web.gc.com/teams/3Z5YamKbJwxB
+# San Carlos Select (Stanley Ngo) = San Carlos 10U Select
+https://web.gc.com/teams/vwGbqzFFL77I
+# HMB 10U - C Select (Sherry Gordon) = HMB Fall Select 10U
+https://web.gc.com/teams/Sii66wZ4yoTW
+# San Bruno Select - Junio 10U (Jennifer Mendoza)
+https://web.gc.com/teams/KZTENiYg331i
+# Windsor Wicked 10U Gray - Fall (Joe Haub) = Wicked Gray 10U
+https://web.gc.com/teams/4gLDkEe4UHIm
+# Redhawks 10U-Red (Ryota Ogura) and Redhawks 10U-White (Mike Eubanks): no GameChanger
+# page - profiles built from opponents' box scores (see aliases below)
+
+# aliases
+Redhawks 10U Select - Red = Redhawks 10U Select - Red
+Redhawks 10U Select White = Redhawks 10U Select White
+Redhawks = Redhawks 10U Select - Red
