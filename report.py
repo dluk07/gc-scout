@@ -186,7 +186,7 @@ def render_csv(result):
 
 
 _CSS = """
-:root { color-scheme: light dark; }
+:root { color-scheme: light; }
 body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
        max-width: 860px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.5;
        color: #1a1a1a; background: #fff; }
@@ -237,23 +237,6 @@ th .arrow { font-size: .8em; color: #ff6b00; }
 .mx .sig { color: #666; font-size: .9rem; }
 .mx h3 { margin-top: 1rem; }
 .mx h4 { margin: 1rem 0 .2rem; }
-@media (prefers-color-scheme: dark) {
-  body { color: #e6e6e6; background: #1e1e1e; }
-  h2 { border-color: #444; } th { background: #3a2a1a; }
-  tr:nth-child(even) td { background: #262626; } code { background: #333; }
-  tr.you td { background: #3a2f1a; }
-  tr.opp td { background: #16302c; }
-  th, td { border-color: #444; }
-  .replist li { border-color: #383838; } .replist a { color: #fb923c; }
-  .gen { color: #999; }
-  th.sortcol:hover { background: #4a3520; } th .arrow { color: #fb923c; }
-  .mx { background: #241f1a; border-color: #4a3520; }
-  .mx select { background: #2a2a2a; border-color: #555; }
-  .mx .sig { color: #aaa; }
-  .stat.good { color: #4ade80; } .stat.bad { color: #f87171; }
-  .stat.neu { color: #d7dee8; } .stat.tough { color: #fb923c; } .stat.soft { color: #54c1f5; }
-  .chart-wrap { background: #242424; border-color: #383838; }
-}
 """
 
 
@@ -298,7 +281,7 @@ def _chart_data(result, me_name, opp_names, pinned=()):
 # Exposes window.gcUpdateCharts(sel) so the matchup dropdown can recolor both charts.
 _CHARTS_JS = """
 (function () {
-  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var dark = false;   // reports are always light-themed for readability
   var grid = dark ? '#3a3a3a' : '#e3e3e3';
   var tick = dark ? '#d7dee8' : '#444';
   Chart.register(ChartDataLabels);
