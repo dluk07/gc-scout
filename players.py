@@ -187,8 +187,9 @@ def field_averages(boards):
     """League-wide (all teams with box data) averages of the team rates, for context."""
     keys = ["avg", "obp", "kb", "bbp", "kp", "sbg"]
     out = {}
+    real = [b for b in boards.values() if b["hitters"]]   # skip score-only teams
     for k in keys:
-        vals = [b["team"][k] for b in boards.values() if b["team"].get(k) is not None]
+        vals = [b["team"][k] for b in real if b["team"].get(k) is not None]
         out[k] = round(sum(vals) / len(vals), 3) if vals else None
     return out
 

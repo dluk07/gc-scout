@@ -568,6 +568,10 @@ _EXPLORER_JS = """
   function playersHtml(cn){
     var pl = T[cn].pl;
     if (!pl) return "<p><em>No box scores available for this team yet.</em></p>";
+    if (!pl.h.length && !pl.p.length)
+      return "<p><em>GameChanger has " + pl.g + " box score" + (pl.g === 1 ? "" : "s")
+        + " for this team, but their scorer only entered final scores (no at-bats or pitching), "
+        + "so there are no player stats.</em></p>";
     var h = tendencies(cn);
     if (pl.h.length) {
       h += "<div class='tbl'><table><thead><tr><th>Hitters (by OPS)</th><th>G</th><th>PA</th><th>AVG</th><th>OBP</th>"
