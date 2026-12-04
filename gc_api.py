@@ -162,6 +162,46 @@ def scrimmage_flags(game_ids):
     return known, unknown
 
 
+# ---------------------------------------------------------------- box scores
+# Signed-in only: GET /game-stream-processing/{gameId}/boxscore (gameId = the `id` from
+# /public/teams/{shortId}/games). Works for ANY team's game, not just your own. The
+# response is keyed by team: the requesting team's shortId plus the opponent's UUID,
+# each {players:[{id,first_name,last_name,number}], groups:[{category:"lineup"|
+# "pitching", stats:[{player_id, stats{...}}], extra:[{stat_name, stats:[...]}]}]}.
+# A completed game's box score doesn't change, so it's cached forever under cache/box/.
+BOX = CACHE / "box"
+BOX.mkdir(exist_ok=True)
+
+
+def get_boxscore(game_id, fetch=True):
+    """Return the cached box score for a game, fetching it (needs GC_TOKEN) if missing.
+    Returns None if unavailable (no token, expired token, no box score kept)."""
+    cp = BOX / f"{game_id}.json"
+    if cp.exists():
+        try:
+            return json.loads(cp.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            pass
+    if not fetch or not _TOKEN:
+        return None
+    wait = _MIN_INTERVAL - (time.time() - _LAST_CALL[0])
+    if wait > 0:
+        time.sleep(wait)
+    try:
+        r = requests.get(f"{BASE}/game-stream-processing/{game_id}/boxscore",
+                         headers=_HEADERS, timeout=30)
+        _LAST_CALL[0] = time.time()
+    except requests.RequestException:
+        return None
+    if r.status_code in (401, 403):
+        raise GCError("GC_TOKEN expired/invalid — refresh it in .env to fetch box scores")
+    if r.status_code != 200:
+        return None
+    data = r.json()
+    cp.write_text(json.dumps(data), encoding="utf-8")
+    return data
+
+
 if __name__ == "__main__":  # quick smoke test
     import sys
     tid = sys.argv[1] if len(sys.argv) > 1 else "9rpA1Riw3pSY"

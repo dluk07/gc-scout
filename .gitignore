@@ -7,3 +7,6 @@ games.json
 __pycache__/
 *.pyc
 probe*.py
+
+.claude/settings.local.json
+boxscore_sample.json

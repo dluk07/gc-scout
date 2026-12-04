@@ -109,7 +109,8 @@ def render_markdown(data, result, me_name, opp_names, title="GameChanger Scoutin
 
     # SoS leaderboard among seeds — "#" renumbers on sort; opponent highlight is set
     # dynamically by the explorer dropdown (each row carries data-cn for the JS to target)
-    seeds = [(cn, s) for cn, s in summ.items() if s["is_seed"]]
+    pinned = {cn for cn, t in data["teams"].items() if t.get("pinned")}
+    seeds = [(cn, s) for cn, s in summ.items() if s["is_seed"] or cn in pinned]
     seeds.sort(key=lambda kv: kv[1]["sos"], reverse=True)
     lines.append("## Strength of schedule (seed teams)\n")
     lines.append("| # | Team | SoS | Power | Offense | Defense | Record |")
@@ -119,9 +120,12 @@ def render_markdown(data, result, me_name, opp_names, title="GameChanger Scoutin
         rank = f"<span class='rowmeta' data-cn='{cn}'{you}></span>{i}"
         team = (f"**{s['display']}** <span class='youbadge'>you</span>"
                 if cn == me_name else s['display'])
+        if cn in pinned:
+            team += f" <small>(no GC page; {s['gp']} games)</small>"
+        rec = _rec(s["api_record"]) if s["api_record"] else f"{s['w']}-{s['l']}-{s['t']}"
         lines.append(f"| {rank} | {team} | {_sos(s['sos'])} | "
                      f"{_signed(s['massey'])} | {_signed(s['off'])} | "
-                     f"{_signed(s['def'])} | {_rec(s['api_record'])} |")
+                     f"{_signed(s['def'])} | {rec} |")
 
     # Glossary
     lines.append(_glossary())
@@ -191,6 +195,9 @@ h2 { margin-top: 1.8rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
 h3 { margin-top: 1.2rem; color: #c2410c; }
 em { color: #666; }
 table { border-collapse: collapse; width: 100%; margin: .6rem 0 1.2rem; font-size: .93rem; }
+.tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tbl table { white-space: nowrap; }
+tr.thin td { opacity: .55; }
 th, td { border: 1px solid #ddd; padding: .4rem .6rem; text-align: left; }
 th { background: #fff3e8; }
 tr:nth-child(even) td { background: #faf7f4; }
@@ -258,11 +265,12 @@ def _short(name, n=16):
 _C_ME, _C_OPP, _C_OTHER = "#ff6b00", "#0d9488", "#9ca3af"
 
 
-def _chart_data(result, me_name, opp_names):
+def _chart_data(result, me_name, opp_names, pinned=()):
     """Data for the power-ranking bar + offense/defense scatter over the seed teams.
     Carries canon ids so the matchup dropdown can recolor/repartition them live."""
     summ = result["summary"]
-    seeds = [(cn, s) for cn, s in summ.items() if s["is_seed"]]
+    # seeds + pageless teams named in the teams file (e.g. Redhawks via an alias)
+    seeds = [(cn, s) for cn, s in summ.items() if s["is_seed"] or cn in pinned]
 
     # power ranking: strongest at top
     seeds_by_power = sorted(seeds, key=lambda kv: kv[1]["massey"], reverse=True)
@@ -360,9 +368,9 @@ _CHARTS_JS = """
 """
 
 
-def _charts_html(result, me_name, opp_names):
+def _charts_html(result, me_name, opp_names, pinned=()):
     import json
-    d = _chart_data(result, me_name, opp_names)
+    d = _chart_data(result, me_name, opp_names, pinned)
     power_canvas = "<div class='chart-wrap'><canvas id='powerChart' height='260'></canvas></div>"
     offdef_canvas = "<div class='chart-wrap'><canvas id='offDefChart' height='340'></canvas></div>"
     script = (
@@ -396,9 +404,17 @@ def _explorer_data(result, data, me_name, opp_names):
              if g["a"] and g["b"] and not g["a"].startswith("tbd")
              and not g["b"].startswith("tbd")
              and g["a_score"] is not None and g["b_score"] is not None]
+    for cn, t in data["teams"].items():
+        if t.get("pinned") and cn in teams:
+            teams[cn]["pin"] = 1
+    pl = result.get("players") or {"teams": {}, "field": {}}
+    for cn, b in pl["teams"].items():
+        if cn in teams:
+            teams[cn]["pl"] = {"g": b["games"], "t": b["team"],
+                               "h": b["hitters"], "p": b["pitchers"]}
     default = next((o for o in opp_names if o), "")
     return {"me": me_name, "mu": round(od["mu"], 3), "sigma": 3.6,
-            "def0": default, "teams": teams, "games": games}
+            "def0": default, "teams": teams, "games": games, "field": pl["field"]}
 
 
 # plain JS (no Python interpolation) — GC is injected as a const just above it
@@ -541,6 +557,59 @@ _EXPLORER_JS = """
     });
     return rows + "</tbody></table>";
   }
+  var FIELD = GC.field || {};
+  function rate(x){ return x == null ? "&mdash;" : Math.round(x * 100) + "%"; }
+  function avg3(x){ return x == null ? "&mdash;" : x.toFixed(3).replace(/^0/, ""); }
+  function vsField(x, f, goodHigh){
+    if (x == null || f == null) return "";
+    var d = x - f, cls = Math.abs(d) < 0.04 ? 'neu' : ((d > 0) === goodHigh ? 'good' : 'bad');
+    return " <span class='stat " + cls + "'>(" + (d >= 0 ? "+" : "") + Math.round(d * 100) + " vs avg)</span>";
+  }
+  function tendencies(cn){
+    var pl = T[cn].pl; if (!pl) return "";
+    var t = pl.t, out = [];
+    out.push("hitters bat <b>" + avg3(t.avg) + "</b> / OBP <b>" + avg3(t.obp) + "</b>" + vsField(t.obp, FIELD.obp, true));
+    out.push("strike out in <b>" + rate(t.kb) + "</b> of PAs" + vsField(t.kb, FIELD.kb, false));
+    out.push("pitchers strike out <b>" + rate(t.kp) + "</b> of batters" + vsField(t.kp, FIELD.kp, true));
+    if (FIELD.bbp != null && FIELD.bbp >= 0.03)
+      out.push("pitchers walk <b>" + rate(t.bbp) + "</b>" + vsField(t.bbp, FIELD.bbp, false));
+    if (t.sbg != null) {
+      var dsb = FIELD.sbg == null ? null : t.sbg - FIELD.sbg;
+      out.push("<b>" + t.sbg + "</b> steals/game" + (dsb == null ? "" : " <span class='stat "
+        + (Math.abs(dsb) < 1 ? 'neu' : (dsb > 0 ? 'good' : 'bad')) + "'>(" + (dsb >= 0 ? "+" : "")
+        + dsb.toFixed(1) + " vs avg)</span>"));
+    }
+    return "<p class='sig'>From " + pl.g + " box score" + (pl.g === 1 ? "" : "s") + ": " + out.join(" &middot; ") + "</p>";
+  }
+  function jersey(p){ return (p.n ? "#" + esc(p.n) + " " : "") + esc(p.f); }
+  function playersHtml(cn){
+    var pl = T[cn].pl;
+    if (!pl) return "<p><em>No box scores available for this team yet.</em></p>";
+    var h = tendencies(cn);
+    if (pl.h.length) {
+      h += "<div class='tbl'><table><thead><tr><th>Hitters (by OPS)</th><th>G</th><th>PA</th><th>AVG</th><th>OBP</th>"
+        + "<th>OPS</th><th>XBH</th><th>R</th><th>RBI</th><th>SO</th><th>SB</th></tr></thead><tbody>";
+      pl.h.forEach(function (p){
+        h += "<tr" + (p.pa < 5 ? " class='thin' title='fewer than 5 plate appearances'" : "") + "><td>" + jersey(p) + "</td><td>" + p.g + "</td><td>" + p.pa + "</td><td>" + avg3(p.avg)
+          + "</td><td>" + avg3(p.obp) + "</td><td><b>" + avg3(p.ops) + "</b></td><td>" + p.xb + "</td><td>"
+          + p.r + "</td><td>" + p.rbi + "</td><td>" + p.so + "</td><td>" + p.sb + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+    }
+    if (pl.p.length) {
+      h += "<div class='tbl'><table><thead><tr><th>Pitchers (by innings)</th><th>APP</th><th>IP</th><th>ERA</th><th>WHIP</th>"
+        + "<th>K%</th><th>BB</th><th>SO</th><th>H</th><th>R</th></tr></thead><tbody>";
+      pl.p.forEach(function (p){
+        h += "<tr" + (parseFloat(p.ip) < 2 ? " class='thin' title='under 2 innings'" : "") + "><td>" + jersey(p) + "</td><td>" + p.app + "</td><td>" + p.ip + "</td><td>" + p.era.toFixed(2)
+          + "</td><td><b>" + p.whip.toFixed(2) + "</b></td><td>" + rate(p.k) + "</td><td>" + p.bb + "</td><td>"
+          + p.so + "</td><td>" + p.h + "</td><td>" + p.r + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+    } else {
+      h += "<p><em>No pitching recorded.</em></p>";
+    }
+    return h;
+  }
   function render(opp){
     var p = project(opp);
     var verdict = p.blended > 0 ? 'you favored' : 'opponent favored';
@@ -558,6 +627,7 @@ _EXPLORER_JS = """
       + " (" + p.cc + " common opponents)</p>";
     h += card(opp);
     h += "<h4>Common opponents vs you</h4>" + commonTable(p.common);
+    h += "<h4>" + disp(opp) + " &mdash; players</h4>" + playersHtml(opp);
     h += "<h4>" + disp(opp) + " &mdash; last 5 games</h4>" + last5Table(opp);
     document.getElementById('mx-out').innerHTML = h;
     highlightOpp(opp);
@@ -565,11 +635,13 @@ _EXPLORER_JS = """
   }
   var sel = document.getElementById('mx-pick');
   if (!sel) return;
-  Object.keys(T).filter(function (cn){ return cn !== ME && T[cn].seed; })
+  Object.keys(T).filter(function (cn){
+      return cn !== ME && (T[cn].seed || T[cn].pin); })
     .sort(function (a, b){ return T[a].d.localeCompare(T[b].d); })
     .forEach(function (cn){
       var o = document.createElement('option');
-      o.value = cn; o.textContent = T[cn].d; sel.appendChild(o);
+      o.value = cn; o.textContent = T[cn].d + (T[cn].seed ? "" : " (no GC page: from opponents' box scores)");
+      sel.appendChild(o);
     });
   sel.addEventListener('change', function (){ if (sel.value) render(sel.value); });
   if (sel.options.length) {
@@ -672,7 +744,8 @@ def render_html(md_text, result, me_name, opp_names, data=None, title="GC Scouti
         return f"<tr data-cn='{m.group(1)}'{cls}><td>"
     body = re.sub(r"<tr>\s*<td><span class='rowmeta' data-cn='([^']*)'( data-you)?></span>",
                   _promote, body)
-    power_canvas, offdef_canvas, script = _charts_html(result, me_name, opp_names)
+    pinned = {cn for cn, t in (data or {}).get("teams", {}).items() if t.get("pinned")}
+    power_canvas, offdef_canvas, script = _charts_html(result, me_name, opp_names, pinned)
     # markdown wraps a lone sentinel line in <p>…</p>; swap those for the canvases
     body = body.replace("<p>[[POWER_CHART]]</p>", power_canvas)
     body = body.replace("<p>[[OFFDEF_CHART]]</p>", offdef_canvas)

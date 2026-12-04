@@ -25,6 +25,7 @@ import datetime
 from pathlib import Path
 
 import crawl
+import players
 import analyze
 import report
 
@@ -92,7 +93,8 @@ def parse_teams_file(path):
     A line with a team id (URL or bare 12-char id) is a team in the current section;
     any other line is a header that switches the section. A line of the form
     `Other Name = <url or id>` is an alias: that opponent name (as it appears in other
-    teams' feeds) is the same team as the id. Returns
+    teams' feeds) is the same team as the id. `Other Name = Main Name` merges two names
+    for a team with no GameChanger page (e.g. scorers called it different things). Returns
     (me_id, [opp_ids], [extra_ids], {alias_name: id}) with me/opps removed from extras."""
     me, opps, extra, aliases = None, [], [], {}
     role = None
@@ -105,6 +107,9 @@ def parse_teams_file(path):
             tid = extract_id(target)
             if tid and alias_name.strip():
                 aliases[alias_name.strip()] = tid
+                continue
+            if alias_name.strip() and target.strip():   # name = name (no GC page)
+                aliases[alias_name.strip()] = "name:" + target.strip()
                 continue
         tid = extract_id(line)
         if tid is None:                      # header line → switch section
@@ -249,6 +254,7 @@ def main():
                  "Check the ids/URLs and your network.")
 
     result = analyze.analyze(data, me_name, opp_names)
+    result["players"] = players.build(data)
 
     # console summary
     print("\n=== Projection ===")

@@ -79,8 +79,14 @@ def collect(seed_ids, refresh=False, aliases=None):
     # (e.g. "8U Burlingame Fireballs" == Burlingame 8U Select). Map it onto the seed.
     sid_to_cn = {t["short_id"]: cn for cn, t in teams.items() if t["short_id"]}
     amap = {canon(n): sid_to_cn[s] for n, s in (aliases or {}).items() if s in sid_to_cn}
+    # name = name aliases (team has no page): merge onto the target name's node
+    amap.update({canon(n): canon(s[5:]) for n, s in (aliases or {}).items()
+                 if s.startswith("name:") and canon(s[5:]) in teams})
     for g in raw_games:
         g["b"] = amap.get(g["b"], g["b"])
+    for n, s in (aliases or {}).items():      # pageless teams named in the teams file
+        if s.startswith("name:") and canon(s[5:]) in teams:
+            teams[canon(s[5:])]["pinned"] = True
     for a, target in amap.items():
         if a != target and a in teams and not teams[a]["is_seed"]:
             del teams[a]
@@ -93,11 +99,14 @@ def collect(seed_ids, refresh=False, aliases=None):
     n_scrim = len({_key(g) for g in raw_games if g["gid"] in scrim})
 
     games = _dedup(raw_games, scrim)
+    gid_sid = {g["gid"]: teams[g["a"]]["short_id"] for g in raw_games if g.get("gid")}
     _log(f"collected {len(games)} unique games across {len(teams)} teams "
          f"({sum(1 for t in teams.values() if t['is_seed'])} seeds), "
          f"{n_scrim} scrimmage(s) excluded")
     _check_records(teams, raw_games, scrim)
-    return {"teams": teams, "games": games}
+    # player stats also use scrimmages (who can hit/pitch is still real information)
+    all_games = _dedup(raw_games)
+    return {"teams": teams, "games": games, "all_games": all_games, "gid_sid": gid_sid}
 
 
 def _check_records(teams, raw, scrim):

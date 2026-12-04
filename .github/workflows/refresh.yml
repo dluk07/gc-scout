@@ -1,7 +1,7 @@
 name: Refresh scores
 
 # Manual, on-demand refresh. Tap "Run workflow" in the Actions tab (works from a
-# phone browser). Pulls fresh GameChanger scores, regenerates both reports, and
+# phone browser). Pulls fresh GameChanger scores, regenerates the report, and
 # republishes to GitHub Pages. No scheduled trigger — runs only when you click.
 
 on:
@@ -31,12 +31,6 @@ jobs:
 
       - name: Regenerate reports with fresh scores
         run: |
-          python main.py --teams schedule/8c.txt \
-            --name "8C Scouting Report for NorCal Tournament" \
-            --refresh --publish --no-open
-          python main.py --teams schedule/10b.txt \
-            --name "10B Scouting Report for NorCal Tournament" \
-            --refresh --publish --no-open
           python main.py --teams schedule/t4t-8c.txt \
             --name "8C Scouting Report for Tournament for Tots" \
             --refresh --publish --no-open
@@ -45,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/
+          git add docs/ boxscores.json
           if git diff --staged --quiet; then
             echo "No score changes since last refresh."
           else
