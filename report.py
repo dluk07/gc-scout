@@ -242,6 +242,7 @@ ul { padding-left: 1.2rem; }
 .gen { color: #888; font-size: .85rem; }
 th.sortcol { cursor: pointer; user-select: none; white-space: nowrap; }
 th.sortcol:hover { background: #ffe6cf; }
+table.bo th.sortcol { padding-right: .5rem; }
 th .arrow { font-size: .8em; color: #ff6b00; }
 .mx { border: 1px solid #e3c9b0; border-radius: 8px; padding: .9rem 1.1rem;
       margin: 1rem 0 1.6rem; background: #fffaf5; }
@@ -610,11 +611,43 @@ _EXPLORER_JS = """
     });
     rows.forEach(function (r){ body.appendChild(r); });
   }
+  function markSort(tbl, col, dir){
+    Array.prototype.forEach.call(tbl.tHead.rows[0].cells, function (th, i){
+      var a = th.querySelector('.arrow'); if (a) a.remove();
+      if (i === col) {
+        var s = document.createElement('span'); s.className = 'arrow';
+        s.textContent = dir === 'asc' ? ' ▲' : ' ▼'; th.appendChild(s);
+      }
+    });
+    tbl.setAttribute('data-sort', col); tbl.setAttribute('data-dir', dir);
+  }
+  function cellVal(r, col){
+    if (col === 1) return +r.getAttribute('data-n');                   // jersey number
+    var n = parseFloat((r.cells[col].textContent || '').replace(/[^0-9.+-]/g, ''));
+    return isNaN(n) ? -Infinity : n;
+  }
+  function sortByCol(tbl, col, dir){
+    var body = tbl.tBodies[0], rows = Array.prototype.slice.call(body.rows);
+    rows.sort(function (a, b){
+      var d = cellVal(a, col) - cellVal(b, col);
+      if (!d) d = (+a.getAttribute('data-i')) - (+b.getAttribute('data-i'));
+      else if (dir === 'desc') d = -d;
+      return d;
+    });
+    rows.forEach(function (r){ body.appendChild(r); });
+    markSort(tbl, col, dir);
+  }
+  function showBatOrder(tbl){ sortByOrder(tbl); markSort(tbl, 0, 'asc'); }
+  function hasOrder(tbl){
+    return Array.prototype.some.call(tbl.querySelectorAll('.bo-n'), function (i){ return parseInt(i.value, 10) > 0; });
+  }
   function renumber(tbl){
     Array.prototype.forEach.call(tbl.tBodies[0].rows, function (r, i){ r.querySelector('.bo-n').value = i + 1; });
   }
   function wireOrder(root){
-    root.querySelectorAll('table.bo').forEach(sortByOrder);
+    root.querySelectorAll('table.bo').forEach(function (t){
+      if (hasOrder(t)) showBatOrder(t); else { sortByOrder(t); markSort(t, 6, 'desc'); }
+    });
     if (root.getAttribute('data-bo')) return;   // listeners attached once
     root.setAttribute('data-bo', '1');
     root.addEventListener('change', function (e){
@@ -631,23 +664,37 @@ _EXPLORER_JS = """
           if (v >= n) i.value = v + 1;
         });
       }
-      sortByOrder(tbl); saveOrder(tbl);
+      showBatOrder(tbl); saveOrder(tbl);
     });
     root.addEventListener('keydown', function (e){
       if (e.key === 'Enter' && e.target.classList.contains('bo-n')) e.target.blur();
     });
     root.addEventListener('click', function (e){
       var t = e.target;
+      var th = t.closest && t.closest('table.bo th.sortcol');
+      if (th) {
+        var tb0 = th.closest('table.bo'), col = +th.getAttribute('data-col');
+        if (col === 0) { showBatOrder(tb0); return; }
+        var cur = +tb0.getAttribute('data-sort'), cd = tb0.getAttribute('data-dir');
+        // first tap: best first (low-first for SO and names); second tap flips
+        var first = (col === 1 || col === 10) ? 'asc' : 'desc';
+        sortByCol(tb0, col, cur === col ? (cd === 'desc' ? 'asc' : 'desc') : first);
+        return;
+      }
       if (t.classList.contains('bo-reset')) {
         var tb = root.querySelector('table.bo');
         if (!tb) return;
         try { localStorage.removeItem(storeKey(tb.getAttribute('data-cn'))); } catch (err) {}
         tb.querySelectorAll('.bo-n').forEach(function (i){ i.value = ""; });
-        sortByOrder(tb);
+        sortByCol(tb, 6, 'desc');
         return;
       }
       if (!t.classList.contains('bo-up') && !t.classList.contains('bo-dn')) return;
       var row = t.closest('tr'), tbl = t.closest('table.bo'), body = tbl.tBodies[0];
+      if (+tbl.getAttribute('data-sort') !== 0) {   // sorted by a stat: start from batting order
+        if (!hasOrder(tbl)) renumber(tbl);
+        showBatOrder(tbl);
+      }
       if (t.classList.contains('bo-up') && row.previousElementSibling) body.insertBefore(row, row.previousElementSibling);
       else if (t.classList.contains('bo-dn') && row.nextElementSibling) body.insertBefore(row.nextElementSibling, row);
       renumber(tbl); saveOrder(tbl);
@@ -664,13 +711,16 @@ _EXPLORER_JS = """
     if (pl.h.length) {
       var saved = loadOrder(cn);
       h += "<p class='bo-help'>Know their batting order? Type each hitter's spot (1, 2, 3&hellip;) "
-        + "or tap &#9650;&#9660; to move rows. Saved on this device. "
-        + "<button type='button' class='bo-reset' data-cn='" + esc(cn) + "'>Reset to OPS order</button></p>";
-      h += "<div class='tbl'><table class='bo' data-cn='" + esc(cn) + "'><thead><tr><th>Bat</th><th>Hitter</th><th>G</th><th>PA</th><th>AVG</th><th>OBP</th>"
-        + "<th>OPS</th><th>XBH</th><th>R</th><th>RBI</th><th>SO</th><th>SB</th></tr></thead><tbody>";
+        + "or tap &#9650;&#9660; to move rows. Tap a column header to sort by that stat; tap "
+        + "<b>Bat</b> to return to the batting order. Saved on this device. "
+        + "<button type='button' class='bo-reset' data-cn='" + esc(cn) + "'>Clear batting order</button></p>";
+      var heads = ["Bat", "Hitter", "G", "PA", "AVG", "OBP", "OPS", "XBH", "R", "RBI", "SO", "SB"];
+      h += "<div class='tbl'><table class='bo' data-cn='" + esc(cn) + "'><thead><tr>"
+        + heads.map(function (t, i){ return "<th class='sortcol' data-col='" + i + "' title='Tap to sort'>" + t + "</th>"; }).join("")
+        + "</tr></thead><tbody>";
       pl.h.forEach(function (p, i){
         var k = pkey(p), v = saved[k] || "";
-        h += "<tr data-k='" + esc(k) + "' data-i='" + i + "'" + (p.pa < 5 ? " class='thin' title='fewer than 5 plate appearances'" : "") + ">"
+        h += "<tr data-k='" + esc(k) + "' data-i='" + i + "' data-n='" + (parseInt(p.n, 10) || 999) + "'" + (p.pa < 5 ? " class='thin' title='fewer than 5 plate appearances'" : "") + ">"
           + "<td class='bo-cell'><input class='bo-n' type='text' inputmode='numeric' pattern='[0-9]*' maxlength='2' value='" + v + "' aria-label='batting order spot'>"
           + "<span class='bo-arr'><button type='button' class='bo-up' aria-label='move up'>&#9650;</button>"
           + "<button type='button' class='bo-dn' aria-label='move down'>&#9660;</button></span></td>"
