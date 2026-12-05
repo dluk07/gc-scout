@@ -198,6 +198,21 @@ table { border-collapse: collapse; width: 100%; margin: .6rem 0 1.2rem; font-siz
 .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tbl table { white-space: nowrap; }
 tr.thin td { opacity: .55; }
+tr.thin td.bo-cell { opacity: 1; }
+.bo-help { font-size: .88rem; color: #555; margin: .6rem 0 .2rem; }
+.bo-reset { font-size: .82rem; padding: .2rem .55rem; margin-left: .3rem; border: 1px solid #ccc;
+            border-radius: 6px; background: #fff; color: inherit; }
+td.bo-cell { padding: .15rem .25rem; white-space: nowrap; }
+.bo-n { width: 2rem; height: 2.3rem; text-align: center; font-size: 16px; border: 1px solid #bbb;
+        border-radius: 5px; vertical-align: middle; padding: 0; margin-right: .15rem; }
+.bo-arr { display: inline-flex; flex-direction: column; vertical-align: middle; gap: 1px; }
+.bo-arr button { font-size: .6rem; width: 1.7rem; height: 1.12rem; padding: 0; line-height: 1;
+                 border: 1px solid #ccc; border-radius: 4px; background: #f6f6f6; color: #444;
+                 touch-action: manipulation; }
+/* keep the hitter's name visible while scrolling the stats sideways */
+table.bo td:nth-child(2), table.bo th:nth-child(2) { position: sticky; left: 0; background: #fff; z-index: 1; }
+table.bo tr:nth-child(even) td:nth-child(2) { background: #fafafa; }
+.mx select { max-width: 100%; }
 th, td { border: 1px solid #ddd; padding: .4rem .6rem; text-align: left; }
 th { background: #fff3e8; }
 tr:nth-child(even) td { background: #faf7f4; }
@@ -258,7 +273,7 @@ def _chart_data(result, me_name, opp_names, pinned=()):
     # power ranking: strongest at top
     seeds_by_power = sorted(seeds, key=lambda kv: kv[1]["massey"], reverse=True)
     power = {
-        "labels": [_short(s["display"]) for _, s in seeds_by_power],
+        "labels": [_short(s["display"], 20) for _, s in seeds_by_power],
         "values": [round(s["massey"], 2) for _, s in seeds_by_power],
         "canon": [cn for cn, _ in seeds_by_power],
     }
@@ -296,14 +311,18 @@ _CHARTS_JS = """
     data: { labels: PC.power.labels,
       datasets: [{ label: 'Power (runs vs avg)', data: PC.power.values,
         backgroundColor: colorsFor(PC.default), borderRadius: 4 }] },
-    options: { indexAxis: 'y', responsive: true,
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      layout: { padding: { left: 6, right: 34 } },
       plugins: { legend: { display: false },
         title: { display: true, text: 'Power rankings (Massey, runs vs. average)', color: tick },
         datalabels: { anchor: 'end', align: 'end', color: tick,
           formatter: function (v) { return (v >= 0 ? '+' : '') + v.toFixed(1); } } },
       scales: { x: { grid: { color: grid }, ticks: { color: tick },
           title: { display: true, text: 'runs vs. average', color: tick } },
-        y: { grid: { display: false }, ticks: { color: tick } } } }
+        // one fixed-height row per team (wrapper height set in Python) and never
+        // skip labels, so every name lines up with its bar on narrow phones
+        y: { grid: { display: false },
+             ticks: { color: tick, autoSkip: false, font: { size: 11 } } } } }
   });
 
   function mkPts(arr, c, label, r) {
@@ -354,7 +373,9 @@ _CHARTS_JS = """
 def _charts_html(result, me_name, opp_names, pinned=()):
     import json
     d = _chart_data(result, me_name, opp_names, pinned)
-    power_canvas = "<div class='chart-wrap'><canvas id='powerChart' height='260'></canvas></div>"
+    h = 26 * len(d["power"]["labels"]) + 90
+    power_canvas = (f"<div class='chart-wrap'><div style='position:relative;height:{h}px'>"
+                    "<canvas id='powerChart'></canvas></div></div>")
     offdef_canvas = "<div class='chart-wrap'><canvas id='offDefChart' height='340'></canvas></div>"
     script = (
         '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>'
@@ -511,14 +532,14 @@ _EXPLORER_JS = """
     keys.sort(function (a, b){
       return (mean(common[b].me) - mean(common[b].opp)) - (mean(common[a].me) - mean(common[a].opp));
     });
-    var rows = "<table><thead><tr><th>Common opponent</th><th>Your result(s)</th>"
+    var rows = "<div class='tbl'><table><thead><tr><th>Common opponent</th><th>Your result(s)</th>"
       + "<th>Their result(s)</th><th>Edge</th></tr></thead><tbody>";
     keys.forEach(function (t){
       var d = common[t], edge = mean(d.me) - mean(d.opp);
       rows += "<tr><td>" + disp(t) + "</td><td>" + d.me.map(fmtM).join(', ')
         + "</td><td>" + d.opp.map(fmtM).join(', ') + "</td><td>" + signed(edge) + "</td></tr>";
     });
-    return rows + "</tbody></table>";
+    return rows + "</tbody></table></div>";
   }
   function last5Table(opp){
     var gs = [];
@@ -530,7 +551,7 @@ _EXPLORER_JS = """
     gs.sort(function (a, b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     gs = gs.slice(0, 5);
     if (!gs.length) return "<p><em>No recent games in the data.</em></p>";
-    var rows = "<table><thead><tr><th>Date</th><th>Opponent</th><th>Score</th>"
+    var rows = "<div class='tbl'><table><thead><tr><th>Date</th><th>Opponent</th><th>Score</th>"
       + "<th>Result</th></tr></thead><tbody>";
     gs.forEach(function (g){
       var res = g.ts > g.os ? "W" : (g.ts < g.os ? "L" : "T");
@@ -538,7 +559,7 @@ _EXPLORER_JS = """
       rows += "<tr><td>" + esc(g.date || "—") + "</td><td>" + disp(g.other) + "</td><td>"
         + g.ts + "&ndash;" + g.os + "</td><td><span class='stat " + cls + "'>" + res + "</span></td></tr>";
     });
-    return rows + "</tbody></table>";
+    return rows + "</tbody></table></div>";
   }
   var FIELD = GC.field || {};
   function rate(x){ return x == null ? "&mdash;" : Math.round(x * 100) + "%"; }
@@ -565,6 +586,73 @@ _EXPLORER_JS = """
     return "<p class='sig'>From " + pl.g + " box score" + (pl.g === 1 ? "" : "s") + ": " + out.join(" &middot; ") + "</p>";
   }
   function jersey(p){ return (p.n ? "#" + esc(p.n) + " " : "") + esc(p.f); }
+  // ---- manual batting order (per team, saved in this browser) ----
+  function pkey(p){ return p.n ? "#" + p.n : "@" + p.f; }
+  function storeKey(cn){ return "gc-bo:" + location.pathname + ":" + cn; }
+  function loadOrder(cn){
+    try { return JSON.parse(localStorage.getItem(storeKey(cn)) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveOrder(tbl){
+    var o = {};
+    Array.prototype.forEach.call(tbl.tBodies[0].rows, function (r){
+      var v = parseInt(r.querySelector('.bo-n').value, 10);
+      if (v > 0) o[r.getAttribute('data-k')] = v;
+    });
+    try { localStorage.setItem(storeKey(tbl.getAttribute('data-cn')), JSON.stringify(o)); } catch (e) {}
+  }
+  function sortByOrder(tbl){
+    // numbered hitters first (by number), then everyone else in OPS order
+    var body = tbl.tBodies[0], rows = Array.prototype.slice.call(body.rows);
+    rows.sort(function (a, b){
+      var x = parseInt(a.querySelector('.bo-n').value, 10), y = parseInt(b.querySelector('.bo-n').value, 10);
+      x = x > 0 ? x : 1e6; y = y > 0 ? y : 1e6;
+      return x !== y ? x - y : (+a.getAttribute('data-i')) - (+b.getAttribute('data-i'));
+    });
+    rows.forEach(function (r){ body.appendChild(r); });
+  }
+  function renumber(tbl){
+    Array.prototype.forEach.call(tbl.tBodies[0].rows, function (r, i){ r.querySelector('.bo-n').value = i + 1; });
+  }
+  function wireOrder(root){
+    root.querySelectorAll('table.bo').forEach(sortByOrder);
+    if (root.getAttribute('data-bo')) return;   // listeners attached once
+    root.setAttribute('data-bo', '1');
+    root.addEventListener('change', function (e){
+      if (!e.target.classList.contains('bo-n')) return;
+      var tbl = e.target.closest('table.bo'), me = e.target;
+      var n = parseInt(me.value, 10);
+      me.value = n > 0 ? n : "";
+      // "insert here": if that spot is taken, push that hitter and everyone after down one
+      if (n > 0) {
+        var inputs = Array.prototype.filter.call(tbl.querySelectorAll('.bo-n'), function (i){ return i !== me; });
+        var taken = inputs.some(function (i){ return parseInt(i.value, 10) === n; });
+        if (taken) inputs.forEach(function (i){
+          var v = parseInt(i.value, 10);
+          if (v >= n) i.value = v + 1;
+        });
+      }
+      sortByOrder(tbl); saveOrder(tbl);
+    });
+    root.addEventListener('keydown', function (e){
+      if (e.key === 'Enter' && e.target.classList.contains('bo-n')) e.target.blur();
+    });
+    root.addEventListener('click', function (e){
+      var t = e.target;
+      if (t.classList.contains('bo-reset')) {
+        var tb = root.querySelector('table.bo');
+        if (!tb) return;
+        try { localStorage.removeItem(storeKey(tb.getAttribute('data-cn'))); } catch (err) {}
+        tb.querySelectorAll('.bo-n').forEach(function (i){ i.value = ""; });
+        sortByOrder(tb);
+        return;
+      }
+      if (!t.classList.contains('bo-up') && !t.classList.contains('bo-dn')) return;
+      var row = t.closest('tr'), tbl = t.closest('table.bo'), body = tbl.tBodies[0];
+      if (t.classList.contains('bo-up') && row.previousElementSibling) body.insertBefore(row, row.previousElementSibling);
+      else if (t.classList.contains('bo-dn') && row.nextElementSibling) body.insertBefore(row.nextElementSibling, row);
+      renumber(tbl); saveOrder(tbl);
+    });
+  }
   function playersHtml(cn){
     var pl = T[cn].pl;
     if (!pl) return "<p><em>No box scores available for this team yet.</em></p>";
@@ -574,10 +662,19 @@ _EXPLORER_JS = """
         + "so there are no player stats.</em></p>";
     var h = tendencies(cn);
     if (pl.h.length) {
-      h += "<div class='tbl'><table><thead><tr><th>Hitters (by OPS)</th><th>G</th><th>PA</th><th>AVG</th><th>OBP</th>"
+      var saved = loadOrder(cn);
+      h += "<p class='bo-help'>Know their batting order? Type each hitter's spot (1, 2, 3&hellip;) "
+        + "or tap &#9650;&#9660; to move rows. Saved on this device. "
+        + "<button type='button' class='bo-reset' data-cn='" + esc(cn) + "'>Reset to OPS order</button></p>";
+      h += "<div class='tbl'><table class='bo' data-cn='" + esc(cn) + "'><thead><tr><th>Bat</th><th>Hitter</th><th>G</th><th>PA</th><th>AVG</th><th>OBP</th>"
         + "<th>OPS</th><th>XBH</th><th>R</th><th>RBI</th><th>SO</th><th>SB</th></tr></thead><tbody>";
-      pl.h.forEach(function (p){
-        h += "<tr" + (p.pa < 5 ? " class='thin' title='fewer than 5 plate appearances'" : "") + "><td>" + jersey(p) + "</td><td>" + p.g + "</td><td>" + p.pa + "</td><td>" + avg3(p.avg)
+      pl.h.forEach(function (p, i){
+        var k = pkey(p), v = saved[k] || "";
+        h += "<tr data-k='" + esc(k) + "' data-i='" + i + "'" + (p.pa < 5 ? " class='thin' title='fewer than 5 plate appearances'" : "") + ">"
+          + "<td class='bo-cell'><input class='bo-n' type='text' inputmode='numeric' pattern='[0-9]*' maxlength='2' value='" + v + "' aria-label='batting order spot'>"
+          + "<span class='bo-arr'><button type='button' class='bo-up' aria-label='move up'>&#9650;</button>"
+          + "<button type='button' class='bo-dn' aria-label='move down'>&#9660;</button></span></td>"
+          + "<td>" + jersey(p) + "</td><td>" + p.g + "</td><td>" + p.pa + "</td><td>" + avg3(p.avg)
           + "</td><td>" + avg3(p.obp) + "</td><td><b>" + avg3(p.ops) + "</b></td><td>" + p.xb + "</td><td>"
           + p.r + "</td><td>" + p.rbi + "</td><td>" + p.so + "</td><td>" + p.sb + "</td></tr>";
       });
@@ -616,7 +713,9 @@ _EXPLORER_JS = """
     h += "<h4>Common opponents vs you</h4>" + commonTable(p.common);
     h += "<h4>" + disp(opp) + " &mdash; players</h4>" + playersHtml(opp);
     h += "<h4>" + disp(opp) + " &mdash; last 5 games</h4>" + last5Table(opp);
-    document.getElementById('mx-out').innerHTML = h;
+    var out = document.getElementById('mx-out');
+    out.innerHTML = h;
+    wireOrder(out);
     highlightOpp(opp);
     if (window.gcUpdateCharts) window.gcUpdateCharts(opp);
   }
@@ -627,7 +726,7 @@ _EXPLORER_JS = """
     .sort(function (a, b){ return T[a].d.localeCompare(T[b].d); })
     .forEach(function (cn){
       var o = document.createElement('option');
-      o.value = cn; o.textContent = T[cn].d + (T[cn].seed ? "" : " (no GC page: from opponents' box scores)");
+      o.value = cn; o.textContent = T[cn].d + (T[cn].seed ? "" : " (no GC page)");
       sel.appendChild(o);
     });
   sel.addEventListener('change', function (){ if (sel.value) render(sel.value); });
@@ -732,6 +831,7 @@ def render_html(md_text, result, me_name, opp_names, data=None, title="GC Scouti
     body = re.sub(r"<tr>\s*<td><span class='rowmeta' data-cn='([^']*)'( data-you)?></span>",
                   _promote, body)
     pinned = {cn for cn, t in (data or {}).get("teams", {}).items() if t.get("pinned")}
+    body = body.replace("<table>", "<div class='tbl'><table>").replace("</table>", "</table></div>")
     power_canvas, offdef_canvas, script = _charts_html(result, me_name, opp_names, pinned)
     # markdown wraps a lone sentinel line in <p>…</p>; swap those for the canvases
     body = body.replace("<p>[[POWER_CHART]]</p>", power_canvas)
