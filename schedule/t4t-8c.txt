@@ -24,9 +24,10 @@ https://web.gc.com/teams/BZik9vI04PkJ
 https://web.gc.com/teams/Q8NqhnmqBjdC
 # Mountain Dream
 https://web.gc.com/teams/s7xL58O6xKwM
-# Redhawks 8U-Red: no GameChanger page found - profile built from opponents' box scores
-# (Mischief's scorer called them just "Redhawks"; same 13-player roster, confirmed 12/4)
+# Redhawks 8U-Red = Redhawks Select 8U (GC page found 12/4)
+https://web.gc.com/teams/Z13qqCvdkMn6
 
 # aliases: names other teams' scorers used for one of the teams above
 8U Burlingame Fireballs = https://web.gc.com/teams/BZik9vI04PkJ
-Redhawks = Redhawks 8U- Red
+Redhawks = https://web.gc.com/teams/Z13qqCvdkMn6
+Redhawks 8U- Red = https://web.gc.com/teams/Z13qqCvdkMn6
